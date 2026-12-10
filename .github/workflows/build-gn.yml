@@ -90,4 +90,3 @@ jobs:
         with:
           name: GN-all-platforms
           path: GN.oxt
-.github/workflows/build-gn.yml
