@@ -1,0 +1,93 @@
+name: Build GN for all platforms
+
+on:
+  workflow_dispatch:
+
+jobs:
+  linux-driver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GNU Fortran
+        run: sudo apt-get update && sudo apt-get install -y gfortran
+      - name: Build Linux x86-64 driver
+        env:
+          GN_TARGETS: linux-x86_64
+          FC_LINUX: gfortran
+        run: bash rebuild.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: driver-linux-x86_64
+          path: build/drivers/linux-x86_64/gn_driver
+
+  windows-driver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW-w64 GNU Fortran
+        run: sudo apt-get update && sudo apt-get install -y gfortran-mingw-w64-x86-64
+      - name: Cross-compile Windows x86-64 driver on Linux
+        env:
+          GN_TARGETS: windows-x86_64
+          FC_WINDOWS: x86_64-w64-mingw32-gfortran
+        run: bash rebuild.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: driver-windows-x86_64
+          path: build/drivers/windows-x86_64/gn_driver.exe
+
+  macos-driver:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            target: macos-x86_64
+          - runner: macos-15
+            target: macos-arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GNU Fortran
+        run: brew install gcc
+      - name: Build macOS driver
+        env:
+          GN_TARGETS: ${{ matrix.target }}
+        run: bash rebuild.sh
+      - name: Ad-hoc sign macOS driver
+        run: codesign --sign - --force --timestamp=none "build/drivers/${{ matrix.target }}/gn_driver"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: driver-${{ matrix.target }}
+          path: build/drivers/${{ matrix.target }}/gn_driver
+
+  package:
+    needs: [linux-driver, windows-driver, macos-driver]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: driver-linux-x86_64
+          path: drivers/linux-x86_64
+      - uses: actions/download-artifact@v4
+        with:
+          name: driver-windows-x86_64
+          path: drivers/windows-x86_64
+      - uses: actions/download-artifact@v4
+        with:
+          name: driver-macos-x86_64
+          path: drivers/macos-x86_64
+      - uses: actions/download-artifact@v4
+        with:
+          name: driver-macos-arm64
+          path: drivers/macos-arm64
+      - name: Package all four drivers without compiling
+        env:
+          GN_SKIP_COMPILE: "1"
+        run: bash rebuild.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GN-all-platforms
+          path: GN.oxt
+.github/workflows/build-gn.yml
