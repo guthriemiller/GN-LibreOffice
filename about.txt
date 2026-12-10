@@ -1,0 +1,37 @@
+GN Solver — augmented Gauss-Newton least-squares solver for LibreOffice Calc
+============================================================================
+Extension id : org.guthriemiller.GN
+Menu         : Tools -> GN Solver
+Resources    : Solver-form hamburger: about.txt, writeup.pdf, GNtest.for
+Authors      : Kenneth Klare and Guthrie Miller
+Source       : GNtest.for (the live Fortran source is the single source of truth)
+               After edits: rebuild, reinstall GN.oxt, and restart LibreOffice.
+
+PLATFORMS
+  One GN.oxt can carry native drivers for Linux x86-64, Windows x86-64,
+  macOS Intel, and macOS Apple Silicon. The macro selects the driver for
+  the current operating system and architecture automatically.
+  No Fortran compiler is needed on a machine and would be used only for testing.
+
+HOW TO USE
+  1. Tools -> GN Solver opens the small solver form.
+  2. Click "x cells" and select the block of numeric parameters.
+  3. Click "y cells" and select the block of residual formulas.
+  4. Click "Solve y(x)=0".
+  5. The first solve creates a GNin sheet containing 14 runtime 
+     "tuning" parameters, with default values as in GNtest.for that
+     are normally left alone and not changed. If GNin is cleared by the user,
+     the next solve recreates the table using the initialization values
+     found in GNtest.for. 
+
+OUTPUT
+  Only Fortran output written using unit GNunit is appended to column A
+  of the GNout sheet. With iprint=0, the solver produces no printout.
+  Choose 1 to 4 for successively more detailed output, which is appended
+  at the bottom of GNout.
+
+SOURCE AVAILABLE
+  May be freely used, with author acknowledgment,
+     for any peaceful, beneficial purpose.
+  Authors: Kenneth Klare (kklare@gmail.com) 
+     and Guthrie Miller (probabilisticdatainterp@gmail.com)
