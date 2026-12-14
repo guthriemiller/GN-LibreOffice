@@ -37,6 +37,7 @@ jobs:
           path: build/drivers/windows-x86_64/gn_driver.exe
 
   macos-driver:
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -48,11 +49,30 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
-      - name: Install GNU Fortran
+      - name: Install GNU Fortran on Apple Silicon
+        if: matrix.target == 'macos-arm64'
         run: brew install gcc
+      - name: Install prebuilt GNU Fortran on Intel
+        if: matrix.target == 'macos-x86_64'
+        timeout-minutes: 10
+        run: |
+          curl -fL --retry 3 -o /tmp/gfortran.dmg \
+            https://github.com/fxcoudert/gfortran-for-macOS/releases/download/14.2-sequoia/gfortran-14.2-Intel-Sequoia.dmg
+          mkdir -p /tmp/gfortran-mount
+          hdiutil attach /tmp/gfortran.dmg \
+            -nobrowse -mountpoint /tmp/gfortran-mount
+          package="$(find /tmp/gfortran-mount -name '*.pkg' | head -n 1)"
+          if [ -z "$package" ]; then
+            echo "No installer package found in the GNU Fortran image."
+            exit 1
+          fi
+          sudo installer -pkg "$package" -target /
+          hdiutil detach /tmp/gfortran-mount
+          /usr/local/gfortran/bin/gfortran --version
       - name: Build macOS driver
         env:
           GN_TARGETS: ${{ matrix.target }}
+          FC_MACOS: ${{ matrix.target == 'macos-x86_64' && '/usr/local/gfortran/bin/gfortran' || 'gfortran' }}
         run: bash rebuild.sh
       - name: Ad-hoc sign macOS driver
         run: codesign --sign - --force --timestamp=none "build/drivers/${{ matrix.target }}/gn_driver"
