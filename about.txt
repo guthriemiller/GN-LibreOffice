@@ -11,27 +11,31 @@ PLATFORMS
   One GN.oxt can carry native drivers for Linux x86-64, Windows x86-64,
   macOS Intel, and macOS Apple Silicon. The macro selects the driver for
   the current operating system and architecture automatically.
-  No Fortran compiler is needed on a machine and would be used only for testing.
+  No Fortran compiler is needed on a machine used only for testing.
+  The build script reports exactly which platform drivers it included.
 
 HOW TO USE
   1. Tools -> GN Solver opens the small solver form.
   2. Click "x cells" and select the block of numeric parameters.
   3. Click "y cells" and select the block of residual formulas.
   4. Click "Solve y(x)=0".
-  5. The first solve creates a GNin sheet containing 14 runtime 
-     "tuning" parameters, with default values as in GNtest.for that
-     are normally left alone and not changed. If GNin is cleared by the user,
-     the next solve recreates the table using the initialization values
-     found in GNtest.for. 
+  5. The first solve creates a GNin sheet containing 15 runtime parameters.
+     Change iprint from 0 to 1 for final results, 2 for iterations,
+     or 4 for detailed output. GNin changes require no recompilation.
+     If GNin is cleared, the next solve recreates the default table.
+     Set ihist to 1 for iteration history, or 0 to disable it.
+     Rebuilding takes these 15 defaults from GN_MOD declarations in GNtest.for.
 
 OUTPUT
   Only Fortran output written using unit GNunit is appended to column A
   of the GNout sheet. With iprint=0, the solver produces no printout.
-  Choose 1 to 4 for successively more detailed output, which is appended
-  at the bottom of GNout.
+  Appending output does not change the active worksheet or selection.
+  With ihist=1, numeric iteration history is appended to GNhist. Each new
+  run adds rows below previous history and restarts its iteration numbering;
+  ihist=0 leaves GNhist unchanged. GNhist does not change the active
+  worksheet or selection.
 
 SOURCE AVAILABLE
   May be freely used, with author acknowledgment,
      for any peaceful, beneficial purpose.
-  Authors: Kenneth Klare (kklare@gmail.com) 
-     and Guthrie Miller (probabilisticdatainterp@gmail.com)
+  Authors: Kenneth Klare (kklare@gmail.com) and Guthrie Miller (probabilisticdatainterp@gmail.com)

@@ -796,6 +796,56 @@ def _append_gnout(doc, log_path):
     # on the working worksheet and can inspect GNout explicitly when desired.
 
 
+def _append_gnhist(doc, history_path):
+    with open(
+        history_path, "r", encoding="utf-8", errors="replace", newline=""
+    ) as stream:
+        text = stream.read()
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    records = []
+    for line in text.split("\n"):
+        if line.strip().replace(" ", "").lower() == "iter,f,x":
+            continue
+        fields = line.strip().split()
+        if fields:
+            records.append(fields)
+
+    sheets = doc.Sheets
+    is_new = not sheets.hasByName("GNhist")
+    if is_new:
+        sheets.insertNewByName("GNhist", sheets.getCount())
+    sheet = sheets.getByName("GNhist")
+
+    start_row = 1
+    if not is_new:
+        cursor = sheet.createCursor()
+        cursor.gotoEndOfUsedArea(False)
+        if sheet.getCellByPosition(0, 0).String.strip():
+            start_row = cursor.RangeAddress.EndRow + 1
+
+    column_count = max([2] + [len(record) for record in records])
+    headings = ["iter", "f"]
+    headings += ["x%d" % index for index in range(1, column_count - 1)]
+    for column, heading in enumerate(headings):
+        cell = sheet.getCellByPosition(column, 0)
+        if not cell.String.strip():
+            cell.setString(heading)
+
+    for row, record in enumerate(records, start=start_row):
+        for column, token in enumerate(record):
+            cell = sheet.getCellByPosition(column, row)
+            try:
+                value = float(token.replace("D", "E").replace("d", "e"))
+            except ValueError:
+                cell.setString(token)
+            else:
+                if math.isfinite(value):
+                    cell.setValue(value)
+                else:
+                    cell.setString(token)
+    # As with GNout, leave the working worksheet and selection unchanged.
+
+
 def _evaluate(doc, xblock, yblock, values):
     for index, value in enumerate(values):
         _cell(doc, xblock, index).setValue(value)
@@ -823,6 +873,20 @@ def _fill_gnin(sheet):
         sheet.getCellByPosition(1, row).setString(value)
 
 
+def _ensure_ihist(sheet):
+    # Add the new switch without disturbing an existing workbook's settings.
+    row = 1
+    while True:
+        name = sheet.getCellByPosition(0, row).String.strip()
+        if not name:
+            sheet.getCellByPosition(0, row).setString("ihist")
+            sheet.getCellByPosition(1, row).setString("0")
+            return
+        if name.lower().rstrip("_") == "ihist":
+            return
+        row += 1
+
+
 def _gnin_values(doc):
     sheets = doc.Sheets
     if not sheets.hasByName("GNin"):
@@ -832,6 +896,7 @@ def _gnin_values(doc):
     # open document. If the user cleared GNin, restore its complete defaults.
     if not sheet.getCellByPosition(0, 1).String.strip():
         _fill_gnin(sheet)
+    _ensure_ihist(sheet)
 
     # Canonical GNin names have no trailing underscore. Also accept the
     # original spellings so existing GNin sheets continue to work.
@@ -845,7 +910,7 @@ def _gnin_values(doc):
         entered_name = sheet.getCellByPosition(0, row).String.strip()
         if not entered_name:
             break
-        # iscale is a module switch, not one of GN's 14 optional arguments.
+        # iscale is a module switch, not one of GN's optional arguments.
         # Ignore rows left by older extensions; new GNin sheets omit it.
         if entered_name.lower().rstrip("_") == "iscale":
             row += 1
@@ -859,6 +924,14 @@ def _gnin_values(doc):
         else:
             value = cell.String.strip()
         if value:
+            if canonical == "ihist":
+                try:
+                    switch = float(value)
+                except ValueError:
+                    switch = -1
+                if switch not in (0.0, 1.0):
+                    raise ValueError("GNin ihist must be 0 or 1.")
+                value = str(int(switch))
             if canonical == "NewtStep1st":
                 logical = value.lower()
                 if logical in ("true", "yes", "1"):
@@ -891,11 +964,15 @@ def _solve(doc):
         input_path = os.path.join(tempdir, "input.txt")
         output_path = os.path.join(tempdir, "output.txt")
         log_path = os.path.join(tempdir, "gnunit.txt")
+        history_path = os.path.join(tempdir, "GNHIST.TXT")
 
         initial = [
             _cell(doc, xblock, i).getValue() for i in range(xblock["count"])
         ]
         parameters = _gnin_values(doc)
+        history_enabled = any(
+            name == "ihist" and value == "1" for name, value in parameters
+        )
         with open(input_path, "w", encoding="ascii") as stream:
             stream.write("%d %d\n" % (yblock["count"], xblock["count"]))
             for value in initial:
@@ -949,6 +1026,10 @@ def _solve(doc):
         returncode = process.wait()
         if os.path.isfile(log_path):
             _append_gnout(doc, log_path)
+        if os.path.isfile(history_path):
+            _append_gnhist(doc, history_path)
+        elif returncode == 0 and history_enabled:
+            raise RuntimeError("GN driver did not produce GNHIST.TXT.")
 
         if returncode != 0 or not os.path.isfile(output_path):
             detail = "\n".join(item for item in diagnostics if item.strip())
@@ -1069,6 +1150,7 @@ PARAMETERS = (
     ("relTol", ("relTol", "relTol_")),
     ("stpTol", ("stpTol", "stpTol_")),
     ("iprint", ("iprint", "iprint_")),
+    ("ihist", ("ihist", "ihist_")),
     ("limit", ("limit", "limit_")),
     ("NewtStep1st", ("NewtStep1st", "NewtStep1st_")),
     ("MXbad", ("MXbad", "MXbad_")),
@@ -1373,7 +1455,7 @@ def main():
 
     addons = ADDONS_TEMPLATE.replace("@GN_DIALOG_URL@", GN_DIALOG_URL)
     description = DESCRIPTION_TEMPLATE.replace(
-        '<version value="3.6.0"/>', '<version value="3.7.4"/>'
+        '<version value="3.6.0"/>', '<version value="3.8.1"/>'
     )
     (oxt / "Addons.xcu").write_text(addons, encoding="utf-8")
     (oxt / "description.xml").write_text(description, encoding="utf-8")

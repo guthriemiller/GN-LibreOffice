@@ -56,7 +56,7 @@
       subroutine GN(fcn,m,n,info,x0,f0
      & ,iPrintARG,limitARG,NewtStep1stARG,absTolARG,relTolARG
      & ,derivStpARG,stpTolARG,MXbadARG,ZconsecARG,ZhighARG
-     & ,ZlowARG,ZCPARG,ZCPmaxARG,ZCPminARG)
+     & ,ZlowARG,ZCPARG,ZCPmaxARG,ZCPminARG,ihistARG)
 ! AUTHORS: Kenneth Klare (kklare@gmail.com)
 !      and Guthrie Miller (probabilisticdatainterp@gmail.com)
 ! SOURCE AVAILABLE: may be freely used, with author achnowledgment,
@@ -148,7 +148,7 @@
       real*8 f0,x0(n)
  
 ! OPTIONAL ARGUMENTS 
-      integer,intent(in),optional::iprintARG,limitARG,MXbadARG
+      integer,intent(in),optional::iprintARG,limitARG,MXbadARG,ihistARG
       logical,intent(in),optional::NewtStep1stARG
       real*8,intent(in),optional::absTolARG,derivStpARG,relTolARG
      & ,stpTolARG,ZconsecARG,ZhighARG,ZlowARG,ZCPARG,ZCPmaxARG
@@ -177,6 +177,7 @@
       if         (present(ZCPARG))  ZCP              = ZCPARG
       if      (present(ZCPmaxARG))  ZCPmax        = ZCPmaxARG
       if      (present(ZCPminARG))  ZCPmin        = ZCPminARG
+      if       (present(ihistARG))  ihist           =ihistARG
       if (present(NewtStep1stARG)) NewtStep1st=NewtStep1stARG
 
       if(min(limit,m,n).le.0) then
