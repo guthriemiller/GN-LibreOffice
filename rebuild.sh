@@ -411,10 +411,42 @@ def _dispose_main():
         _MAIN = None
 
 
+def _fit_main_position(x, y, width=144, height=77):
+    # A remembered position may belong to a disconnected monitor or may be
+    # stale after a window-manager close. Keep valid positions unchanged, but
+    # move an off-screen form back onto the available screen.
+    try:
+        toolkit = _ctx().ServiceManager.createInstanceWithContext(
+            "com.sun.star.awt.Toolkit", _ctx()
+        )
+        workarea = toolkit.getWorkArea()
+        x = max(
+            int(workarea.X),
+            min(int(x), int(workarea.X + workarea.Width) - int(width)),
+        )
+        y = max(
+            int(workarea.Y),
+            min(int(y), int(workarea.Y + workarea.Height) - int(height)),
+        )
+    except Exception:
+        pass
+    return x, y
+
+
 def _show_dialog(doc):
     global _MAIN
     if _MAIN is not None:
         try:
+            position = _MAIN.getPosSize()
+            x, y = _fit_main_position(
+                position.X, position.Y, position.Width, position.Height
+            )
+            if (x, y) != (position.X, position.Y):
+                _MAIN.setPosSize(
+                    x, y, position.Width, position.Height, 3
+                )
+            # toFront() alone does not undo a window-manager hide/close.
+            _MAIN.setVisible(True)
             _MAIN.getPeer().toFront()
             return
         except Exception:
@@ -424,6 +456,7 @@ def _show_dialog(doc):
         x, y = 120, 120
     else:
         x, y = _MAIN_POSITION
+    x, y = _fit_main_position(x, y)
     dlg = _new_dialog("GN Solver", 144, 77, x=x, y=y)
     _MAIN = dlg
     _button(
@@ -1455,7 +1488,7 @@ def main():
 
     addons = ADDONS_TEMPLATE.replace("@GN_DIALOG_URL@", GN_DIALOG_URL)
     description = DESCRIPTION_TEMPLATE.replace(
-        '<version value="3.6.0"/>', '<version value="3.8.1"/>'
+        '<version value="3.6.0"/>', '<version value="3.8.2"/>'
     )
     (oxt / "Addons.xcu").write_text(addons, encoding="utf-8")
     (oxt / "description.xml").write_text(description, encoding="utf-8")
